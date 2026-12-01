@@ -1,0 +1,47 @@
+# Countdown
+
+A big-screen countdown timer for iPad and iPhone. Plain web files: no App Store, no account.
+
+## What it does
+
+- Set a duration (1 to 180 minutes) and tap Start.
+- 15:00 left: one chime. 1:00 left: a sharper, more urgent chime. A timer set at or under a mark skips that chime.
+- At zero it counts up in red as overtime.
+- At +1:00 the play-off music starts quiet and swells to full volume by +2:00, then holds until Pause or Reset.
+- Tap the screen to show Pause and Reset. Reset needs two taps so a stray touch can't end the timer.
+- Two modes. Standard is a plain stage timer. Ryan is a space theme: starfield, a glowing blade for the progress bar, droid beeps at 15:00, blaster shots at 1:00 and a space march for the play-off. Every sound is synthesized in the page; there are no audio files.
+- Load my own track: pick any music file on the device for the play-off. It is kept on that device, one track per mode. Use built-in switches back.
+
+## Put it on the iPad or iPhone
+
+The files have to be served from an https address once. After that the app works offline.
+
+1. Open the address in Safari.
+2. Tap Share, then Add to Home Screen.
+3. Open it from the Home Screen icon. It runs full screen.
+4. Tap Sound check once and listen. Sound only starts after a tap, so always start the timer with a tap on Start.
+
+## Settings to check on the device
+
+- Volume up, and on an iPhone check the timer with the silent switch on (see below).
+- If the line "Screen may sleep" shows at the bottom, set Settings, Display and Brightness, Auto-Lock to Never while you use it.
+
+## Known limits
+
+- Silent switch: on iOS 17 and later the app asks Safari for the playback audio session, so sounds play with the switch on. On older iOS it falls back to a silent looping audio element, which does the same job on most devices.
+- If the screen locks or you switch apps, Safari pauses the page. The clock stays right when you come back, because it works from the end time, but a chime that was due while the screen was off is skipped, not played late.
+- Keep the iPad on power for long sessions; keeping the screen awake uses battery.
+
+## Testing
+
+Add `?speed=60` to the address and one real second becomes one timer minute, so a 20-minute run takes 20 seconds. `&mode=ryan` or `&mode=classic` and `&min=20` preset the screen. Every event is logged to the browser console with a `[timer]` prefix and kept in `window.__timerLog`.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | The page |
+| `styles.css` | Both themes |
+| `app.js` | Timer, events, sound synthesis, wake lock, own-track storage |
+| `sw.js` | Offline support (network first, cache when offline) |
+| `manifest.webmanifest`, `icons/` | Home Screen name and icon |

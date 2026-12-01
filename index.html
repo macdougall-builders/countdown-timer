@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Countdown">
+<meta name="theme-color" content="#000000">
+<title>Countdown</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-mode="classic" data-screen="setup">
+<canvas id="stars" aria-hidden="true"></canvas>
+
+<main id="setup" class="screen">
+  <div class="mode-switch" role="radiogroup" aria-label="Timer mode">
+    <button type="button" class="mode-btn" data-mode="classic" role="radio">Standard</button>
+    <button type="button" class="mode-btn" data-mode="ryan" role="radio">Ryan</button>
+  </div>
+
+  <div class="dial">
+    <button type="button" class="step" data-step="-5" aria-label="Five minutes less">&minus;5</button>
+    <button type="button" class="step" data-step="-1" aria-label="One minute less">&minus;1</button>
+    <div id="setDisplay" class="set-display" aria-live="polite">20:00</div>
+    <button type="button" class="step" data-step="1" aria-label="One minute more">+1</button>
+    <button type="button" class="step" data-step="5" aria-label="Five minutes more">+5</button>
+  </div>
+
+  <div class="presets" aria-label="Presets">
+    <button type="button" class="preset" data-min="5">5</button>
+    <button type="button" class="preset" data-min="10">10</button>
+    <button type="button" class="preset" data-min="15">15</button>
+    <button type="button" class="preset" data-min="20">20</button>
+    <button type="button" class="preset" data-min="30">30</button>
+    <button type="button" class="preset" data-min="45">45</button>
+    <button type="button" class="preset" data-min="60">60</button>
+  </div>
+
+  <div class="music-row">
+    <span class="music-label">Play-off music</span>
+    <span id="trackName" class="track-name">Built-in</span>
+    <label class="btn small" for="trackInput">Load my own track</label>
+    <input id="trackInput" type="file" accept="audio/*" hidden>
+    <button type="button" id="clearTrack" class="btn small ghost" hidden>Use built-in</button>
+  </div>
+
+  <div class="actions">
+    <button type="button" id="soundCheck" class="btn">Sound check</button>
+    <button type="button" id="start" class="btn primary">Start</button>
+  </div>
+
+  <p id="hint" class="hint"></p>
+</main>
+
+<main id="run" class="screen" aria-live="off">
+  <div id="label" class="label"></div>
+  <div class="clock-wrap"><span id="clock" class="clock">20:00</span></div>
+  <div id="sub" class="sub"></div>
+  <div class="bar" aria-hidden="true">
+    <div class="hilt"></div>
+    <div class="track"><div id="blade" class="blade"></div></div>
+  </div>
+  <div id="controls" class="controls">
+    <button type="button" id="pause" class="btn">Pause</button>
+    <button type="button" id="reset" class="btn ghost">Reset</button>
+  </div>
+  <div id="status" class="status"></div>
+</main>
+
+<span id="measure" class="clock measure" aria-hidden="true"></span>
+<script src="app.js"></script>
+</body>
+</html>

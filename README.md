@@ -14,7 +14,7 @@ A big-screen countdown timer for iPad and iPhone. Plain web files: no App Store,
 
 ## Put it on the iPad or iPhone
 
-The files have to be served from an https address once. After that the app works offline.
+Live at https://macdougall-builders.github.io/countdown-timer/ (GitHub Pages, from the `main` branch of macdougall-builders/countdown-timer). Open it once online; after that the app works offline.
 
 1. Open the address in Safari.
 2. Tap Share, then Add to Home Screen.

@@ -9,7 +9,11 @@
 (() => {
   // ---------------------------------------------------------------- clock
   const params = new URLSearchParams(location.search);
-  const SPEED = Math.min(600, Math.max(1, Number(params.get('speed')) || 1));
+  // Test speed works only in a browser tab. The Home Screen app always runs in real time,
+  // even if its icon was saved while a ?speed= test link was open (2026-12-03).
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const TEST = !standalone && params.has('speed');
+  const SPEED = TEST ? Math.min(600, Math.max(1, Number(params.get('speed')) || 1)) : 1;
   const MIN = 60000;
   const T0 = Date.now();
   const vnow = () => T0 + (Date.now() - T0) * SPEED; // virtual time, real time when SPEED is 1
@@ -646,7 +650,7 @@
     const session = unlockAudio();
     duration = setMinutes * MIN;
     // Test only (needs ?speed=): &from=8 starts with 8 seconds left, &from=-40 starts 40 seconds over.
-    const from = params.has('speed') && params.has('from') ? Number(params.get('from')) : NaN;
+    const from = TEST && params.has('from') ? Number(params.get('from')) : NaN;
     endAt = vnow() + (Number.isFinite(from) ? from * 1000 : duration);
     fired = {}; lastOverLogSec = -1; lastGainSec = -1; lastAnnounce = -1;
     state = 'running';
@@ -823,7 +827,6 @@
   setInterval(tick, SPEED > 1 ? 10 : 250); // keeps going when frames are throttled
 
   // hints
-  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const ios = /iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   $('hint').textContent = SPEED > 1 ? `Test speed ${SPEED}x: one real second is ${SPEED} timer seconds.`
     : ios && !standalone ? 'For full screen: tap Share, then Add to Home Screen.' : '';
@@ -860,6 +863,9 @@
     }
     requestAnimationFrame(drawStars);
   })(lastT);
+
+  // A sped-up run says so on screen, so a test link can never pass for the real timer.
+  if (SPEED > 1) { const tb = $('testBanner'); tb.textContent = `Test speed ${SPEED}x, not real time`; tb.hidden = false; }
 
   // ---------------------------------------------------------------- boot
   setMode(mode, true);

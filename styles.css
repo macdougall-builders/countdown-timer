@@ -207,6 +207,12 @@ body[data-mode="ryan"].over .sub { color: #ff2d2d; }
   body.blink, body.blink .clock, body.blink .sub, body.blink .blade, body.blink #run::after { animation-duration: 2s; }
 }
 
+.test-banner {
+  position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); z-index: 5;
+  padding: 8px 14px; border-radius: 10px; background: #ff2bd6; color: #fff;
+  font: 700 clamp(14px, 2.2vw, 22px)/1.1 -apple-system, "Segoe UI", system-ui, sans-serif; letter-spacing: 0.02em;
+}
+
 .controls {
   position: absolute; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: max(18px, env(safe-area-inset-right));
   display: flex; gap: 10px; transition: opacity 0.3s ease;

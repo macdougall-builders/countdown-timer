@@ -52,7 +52,7 @@ Live at https://macdougall-builders.github.io/countdown-timer/ (GitHub Pages, fr
 
 ## Testing
 
-Add `?speed=60` to the address and one real second becomes one timer minute, so a 20-minute run takes 20 seconds. `&mode=ryan` or `&mode=classic` and `&min=20` preset the screen. `&from=8` starts the clock with 8 seconds left (`&from=-40` starts 40 seconds over), for checking a stage without waiting. Every event is logged to the browser console with a `[timer]` prefix and kept in `window.__timerLog`.
+Add `?speed=60` to the address and one real second becomes one timer minute, so a 20-minute run takes 20 seconds. Test speed only works in a browser tab: the Home Screen app always runs in real time, and a sped-up run shows a pink "Test speed" banner. Don't save a Home Screen icon from a test link. `&mode=ryan` or `&mode=classic` and `&min=20` preset the screen. `&from=8` starts the clock with 8 seconds left (`&from=-40` starts 40 seconds over), for checking a stage without waiting. Every event is logged to the browser console with a `[timer]` prefix and kept in `window.__timerLog`.
 
 ## Files
 

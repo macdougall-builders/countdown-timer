@@ -1,5 +1,5 @@
 // Offline support for the Home Screen app: network first, so updates show up, cache when offline.
-const VERSION = 'countdown-v3';
+const VERSION = 'countdown-v4';
 const FILES = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 

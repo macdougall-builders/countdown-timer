@@ -1,7 +1,7 @@
 /* Countdown timer for iPad and iPhone Safari (v2, spec: ../specs/Countdown Timer v2 SPEC.md).
-   Stages: yellow at 1:00 left with one sound, red blink from 0:10, red count-up after zero,
+   Stages: yellow at 1:00 left, red blink from 0:10, red count-up after zero with one chime (no sound before zero, 2026-12-03),
    play-off music from +0:30 that swells to full volume by +1:00.
-   Ryan mode: laser volley at 1:00, missile then a Yoda-style spoken line at 0:10, space march.
+   Ryan mode: missile then a Yoda-style spoken line at 0:10, laser volley at 0:00, space march.
    Break mode: calm blue, loud chime at 1:00, three loud chimes at 0:00, "Return to your seats"
    announcement at +0:20 and every minute after; no blink, no music.
    Test switch: ?speed=60 makes one real second equal one timer minute. */
@@ -519,14 +519,14 @@
       const started = performance.now();
       const cLen = 32 * 60 / 132, rLen = 32 * 60 / 112;
       builtIn.classic = {
-        // one bell strike at 1:00
-        yellow: await renderSound(3.0, (oc, out) => { bell(oc, out, 0, m2f(79), 0.6, 2.6); bell(oc, out, 0, m2f(67), 0.25, 2.6); }),
+        // one bell strike at 0:00 (Standard makes no sound before zero)
+        zero: await renderSound(3.0, (oc, out) => { bell(oc, out, 0, m2f(79), 0.6, 2.6); bell(oc, out, 0, m2f(67), 0.25, 2.6); }),
         ten: null,
         music: await renderSound(cLen + 2.5, classicMusic, cLen),
       };
       builtIn.ryan = {
-        // laser cannon volley at 1:00
-        yellow: await renderSound(1.6, (oc, out) => {
+        // laser cannon volley at 0:00
+        zero: await renderSound(1.6, (oc, out) => {
           [0, 0.1, 0.2, 0.3, 0.62, 0.72, 0.82, 0.92].forEach((t, i) => laser(oc, pan(oc, out, i % 2 ? 0.4 : -0.4), t, 0.5, i % 2 ? 1500 : 1750));
         }),
         // missile launch at 0:10; the spoken line follows
@@ -636,8 +636,8 @@
     { id: 'zero', before: 0, sound: 'zero' },
   ];
   const SOUND_NAMES = {
-    classic: { yellow: 'chime' },
-    ryan: { yellow: 'laser-volley', ten: 'missile' },
+    classic: { zero: 'chime' },
+    ryan: { ten: 'missile', zero: 'laser-volley' },
     break: { yellow: 'loud-chime', zero: 'three-loud-chimes' },
   };
   let yodaTimer = null;
@@ -804,7 +804,7 @@
   document.querySelectorAll('.mode-btn').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
   document.querySelectorAll('.step').forEach((b) => b.addEventListener('click', () => { setMinutes = clampInt(setMinutes + Number(b.dataset.step), 1, 180); showSet(); save(); }));
   $('start').addEventListener('click', start);
-  $('soundCheck').addEventListener('click', () => { unlockAudio(); renderAll().then(() => { playSfx('yellow'); log('sound-check'); }); });
+  $('soundCheck').addEventListener('click', () => { unlockAudio(); renderAll().then(() => { playSfx(mode === 'break' ? 'yellow' : 'zero'); log('sound-check'); }); });
   pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); pause(); });
   resetBtn.addEventListener('click', (e) => { e.stopPropagation(); reset(); });
   $('run').addEventListener('click', showControls);

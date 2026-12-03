@@ -13,6 +13,14 @@
   --clock-weight: 600;
 }
 
+body[data-mode="break"] {
+  --bg: #0d2342;
+  --ink: #eef4ff;
+  --muted: rgba(220, 232, 255, 0.62);
+  --accent: #8fc8ff;
+  --track: rgba(255, 255, 255, 0.12);
+}
+
 body[data-mode="ryan"] {
   --bg: #000;
   --ink: #ffe27a;
@@ -172,6 +180,13 @@ body[data-mode="classic"].blink .clock, body[data-mode="classic"].blink .sub { b
 body[data-mode="classic"].over { --bg: var(--stage-red); --ink: #fff; --muted: rgba(255, 255, 255, 0.85); --accent: #fff; --track: rgba(255, 255, 255, 0.2); }
 body[data-mode="classic"].over .clock { font-weight: 800; }
 body[data-mode="classic"].over .btn { border-color: rgba(255, 255, 255, 0.45); }
+
+/* Break: calm blue, then yellow at 1:00, then solid red. No blink. */
+body[data-mode="break"].warn { --bg: var(--stage-yellow); --ink: #111; --muted: rgba(0, 0, 0, 0.62); --accent: #111; --track: rgba(0, 0, 0, 0.14); }
+body[data-mode="break"].warn .btn { border-color: rgba(0, 0, 0, 0.3); background: rgba(0, 0, 0, 0.06); }
+body[data-mode="break"].over { --bg: var(--stage-red); --ink: #fff; --muted: rgba(255, 255, 255, 0.85); --accent: #fff; --track: rgba(255, 255, 255, 0.2); }
+body[data-mode="break"].over .clock { font-weight: 800; }
+body[data-mode="break"].over .btn { border-color: rgba(255, 255, 255, 0.45); }
 
 /* Ryan: starfield stays; the blade and a glow around the screen edge change */
 body[data-mode="ryan"] #run::after {

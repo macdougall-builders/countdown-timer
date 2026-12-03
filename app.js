@@ -2,6 +2,8 @@
    Stages: yellow at 1:00 left with one sound, red blink from 0:10, red count-up after zero,
    play-off music from +0:30 that swells to full volume by +1:00.
    Ryan mode: laser volley at 1:00, missile then a Yoda-style spoken line at 0:10, space march.
+   Break mode: calm blue, loud chime at 1:00, three loud chimes at 0:00, "Return to your seats"
+   announcement at +0:20 and every minute after; no blink, no music.
    Test switch: ?speed=60 makes one real second equal one timer minute. */
 'use strict';
 (() => {
@@ -29,14 +31,21 @@
 
   // ---------------------------------------------------------------- state
   const saved = (() => { try { return JSON.parse(localStorage.getItem('countdown-settings')) || {}; } catch { return {}; } })();
+  const MODES = ['classic', 'ryan', 'break'];
+  const PRESETS = { classic: [1, 2, 3, 5, 10, 15, 20], ryan: [1, 2, 3, 5, 10, 15, 20], break: [5, 10, 15] };
+  const DEFAULT_MIN = { classic: 20, ryan: 20, break: 10 };
   const wanted = params.get('mode') || saved.mode;
-  let mode = wanted === 'ryan' ? 'ryan' : 'classic';
-  let setMinutes = clampInt(Number(params.get('min')) || saved.minutes || 20, 1, 180);
+  let mode = MODES.includes(wanted) ? wanted : 'classic';
+  const minutesByMode = Object.assign({}, DEFAULT_MIN, saved.byMode || {});
+  if (saved.minutes && !saved.byMode) minutesByMode[mode] = saved.minutes; // v1 and v2 saved one shared value
+  let setMinutes = clampInt(Number(params.get('min')) || minutesByMode[mode], 1, 180);
 
   let state = 'setup';          // setup | running | paused
   let endAt = 0, duration = 0, pausedRemaining = 0;
   let fired = {};
-  let lastOverLogSec = -1, lastGainSec = -1;
+  let lastOverLogSec = -1, lastGainSec = -1, lastAnnounce = -1;
+  const ANNOUNCE_AT = 20000;    // Break: first "Return to your seats" at +0:20
+  const ANNOUNCE_EVERY = MIN;   // then every minute
 
   // ---------------------------------------------------------------- log
   const LOG = (window.__timerLog = []);
@@ -154,20 +163,24 @@
     if (!hasSpeech) return;
     try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
   }
-  function speakYoda() {
-    if (!hasSpeech) { log('yoda-unavailable', { reason: 'no speech synthesis' }); return; }
-    const u = new SpeechSynthesisUtterance(YODA_LINE);
+  function speak(line, pitch, rate, event, extra) {
+    if (!hasSpeech) { log(event + '-unavailable', { reason: 'no speech synthesis' }); return; }
+    const u = new SpeechSynthesisUtterance(line);
     const voice = pickVoice();
     if (voice) u.voice = voice;
     u.lang = voice ? voice.lang : 'en-US';
-    u.pitch = 0.6;
-    u.rate = SPEED > 1 ? 2 : 0.78;
+    u.pitch = pitch;
+    u.rate = SPEED > 1 ? 2 : rate;
     u.volume = 1;
-    u.onerror = (e) => log('yoda-error', { error: e.error || 'unknown' });
+    u.onerror = (e) => log(event + '-error', { error: e.error || 'unknown' });
     speechSynthesis.cancel();
     speechSynthesis.speak(u);
-    log('yoda-line', { voice: voice ? voice.name : 'default', voices: speechSynthesis.getVoices().length });
+    log(event, Object.assign({ voice: voice ? voice.name : 'default' }, extra || {}));
   }
+  function speakYoda() { speak(YODA_LINE, 0.6, 0.78, 'yoda-line'); }
+  // Break: a deliberately silly, high, brisk announcer voice.
+  const SEATS_LINE = 'Return to your seats. Return to your seats. Return to your seats.';
+  function speakSeats(n) { speak(SEATS_LINE, 1.8, 1.05, 'announce', { n }); }
   function stopSpeech() { if (hasSpeech) { try { speechSynthesis.cancel(); } catch (e) {} } }
   if (hasSpeech) { speechSynthesis.getVoices(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => speechSynthesis.getVoices()); }
 
@@ -372,6 +385,13 @@
     const ng = oc.createGain(); env(ng, t, vol * 0.4, 0.001, 0, 0.05);
     n.connect(ng); ng.connect(dest); n.start(t); n.stop(t + 0.1);
   }
+  // Break's loud chime: a long bright bell with its octave and fifth
+  function bigChime(oc, dest, t) {
+    bell(oc, dest, t, m2f(84), 0.7, 3.0);
+    bell(oc, dest, t, m2f(72), 0.55, 3.2);
+    bell(oc, dest, t, m2f(79), 0.35, 2.6);
+  }
+
   // starfighter laser shot: bright zap that drops fast, with a short slap echo
   function laser(oc, dest, t, vol, top) {
     const d = oc.createDelay(0.5); d.delayTime.value = 0.09;
@@ -513,6 +533,16 @@
         ten: await renderSound(2.4, (oc, out) => missile(oc, out, 0, 0.8)),
         music: await renderSound(rLen + 2.5, ryanMusic, rLen),
       };
+      builtIn.break = {
+        // one loud chime at 1:00: a big bell with its octave and fifth struck together
+        yellow: await renderSound(3.6, (oc, out) => { bigChime(oc, out, 0); }),
+        ten: null,
+        // three loud chimes at 0:00
+        zero: await renderSound(5.2, (oc, out) => { [0, 1.0, 2.0].forEach((t) => bigChime(oc, out, t)); }),
+        // airport-style ding-dong before each announcement
+        pa: await renderSound(2.4, (oc, out) => { bell(oc, out, 0, m2f(76), 0.6, 1.6); bell(oc, out, 0.5, m2f(72), 0.6, 1.8); }),
+        music: null,
+      };
       console.log('[timer] sounds rendered in', Math.round(performance.now() - started), 'ms');
     })();
     return renderPromise;
@@ -556,6 +586,7 @@
   }
   // Own track is Standard only (spec 2026-12-02); Ryan always plays the built-in march.
   function showTrack() {
+    $('musicRow').hidden = mode === 'break'; // Break has no music
     if (mode === 'ryan') {
       trackNameEl.textContent = 'Space march (built-in)';
       trackLoadEl.hidden = true; clearTrackBtn.hidden = true;
@@ -602,8 +633,13 @@
   const EVENTS = [
     { id: 'stage-yellow', before: YELLOW_AT, sound: 'yellow' },
     { id: 'blink-start', before: BLINK_AT, sound: 'ten' },
-    { id: 'zero', before: 0, sound: null },
+    { id: 'zero', before: 0, sound: 'zero' },
   ];
+  const SOUND_NAMES = {
+    classic: { yellow: 'chime' },
+    ryan: { yellow: 'laser-volley', ten: 'missile' },
+    break: { yellow: 'loud-chime', zero: 'three-loud-chimes' },
+  };
   let yodaTimer = null;
 
   function start() {
@@ -612,16 +648,18 @@
     // Test only (needs ?speed=): &from=8 starts with 8 seconds left, &from=-40 starts 40 seconds over.
     const from = params.has('speed') && params.has('from') ? Number(params.get('from')) : NaN;
     endAt = vnow() + (Number.isFinite(from) ? from * 1000 : duration);
-    fired = {}; lastOverLogSec = -1; lastGainSec = -1;
+    fired = {}; lastOverLogSec = -1; lastGainSec = -1; lastAnnounce = -1;
     state = 'running';
     body.dataset.screen = 'run';
     body.classList.remove('warn', 'blink', 'over');
-    labelEl.textContent = mode === 'ryan' ? 'Ryan' : '';
+    labelEl.textContent = mode === 'ryan' ? 'Ryan' : mode === 'break' ? 'Break' : '';
     pauseBtn.textContent = 'Pause';
     fitKey = '';
     render(duration);
     log('start', { minutes: setMinutes, speed: SPEED, audioSession: session || 'none', audio: ctx ? ctx.state : 'none' });
+    if (mode === 'break') fired['blink-start'] = true; // Break has no 10-second stage
     EVENTS.forEach((ev) => {
+      if (fired[ev.id]) return;
       if (ev.before > 0 && duration <= ev.before) { fired[ev.id] = true; log(ev.id + '-skipped', { reason: 'timer started at or below ' + fmt(ev.before / 1000) + ', so it starts in that stage with no sound' }); }
     });
     keepAwake();
@@ -632,7 +670,7 @@
   function render(remaining) {
     // Stage classes first: overtime digits are bolder, so they must be measured in that weight.
     const over = remaining <= 0;
-    const blink = !over && remaining <= BLINK_AT;
+    const blink = mode !== 'break' && !over && remaining <= BLINK_AT;
     const warn = !over && !blink && remaining <= YELLOW_AT;
     body.classList.toggle('over', over);
     body.classList.toggle('blink', blink);
@@ -642,6 +680,7 @@
     if (clockEl.textContent !== text) clockEl.textContent = text;
     let sub;
     if (state === 'paused') sub = 'Paused';
+    else if (over && mode === 'break') sub = 'Break is over';
     else if (over) sub = -remaining >= MUSIC_AFTER ? 'Play-off' : 'Over time';
     else sub = 'of ' + fmt(Math.round(duration / 1000));
     if (subEl.textContent !== sub) subEl.textContent = sub;
@@ -661,9 +700,9 @@
       fired[ev.id] = true;
       const lag = now - at;
       if (lag > LATE) { log(ev.id + '-missed', { lateBy: fmt(Math.round(lag / 1000)) }); continue; }
-      const set = builtIn[mode] || {};
-      const sound = ev.sound && set[ev.sound] !== null ? ev.sound : null;
-      log(ev.id, { mark: ev.before ? fmt(ev.before / 1000) + ' left' : '0:00', lateByMs: Math.round(lag), sound: sound ? (mode === 'ryan' ? (ev.sound === 'yellow' ? 'laser-volley' : 'missile') : 'chime') : 'none' });
+      const name = ev.sound && SOUND_NAMES[mode][ev.sound];
+      const sound = name ? ev.sound : null;
+      log(ev.id, { mark: ev.before ? fmt(ev.before / 1000) + ' left' : '0:00', lateByMs: Math.round(lag), sound: name || 'none' });
       if (sound) playSfx(sound);
       if (ev.id === 'blink-start' && mode === 'ryan') {
         log('missile');
@@ -675,7 +714,23 @@
       const over = -remaining;
       const sec = Math.floor(over / 1000);
       if (over < MUSIC_AFTER && sec !== lastOverLogSec && sec % 15 === 0 && sec > 0) { lastOverLogSec = sec; log('overtime'); }
-      if (over >= MUSIC_AFTER) {
+      if (mode === 'break') {
+        // "Return to your seats" at +0:20, then every minute. One missed while locked is skipped.
+        if (over >= ANNOUNCE_AT) {
+          const n = Math.floor((over - ANNOUNCE_AT) / ANNOUNCE_EVERY);
+          if (n > lastAnnounce) {
+            lastAnnounce = n;
+            const lag = over - ANNOUNCE_AT - n * ANNOUNCE_EVERY;
+            if (lag > LATE) log('announce-missed', { n: n + 1 });
+            else {
+              playSfx('pa');
+              log('announce-chime', { n: n + 1 });
+              clearTimeout(yodaTimer);
+              yodaTimer = setTimeout(() => { if (state === 'running') speakSeats(n + 1); }, 1300 / SPEED);
+            }
+          }
+        }
+      } else if (over >= MUSIC_AFTER) {
         if (!musicOn) startMusic(over);
         updateMusicGain(over);
       }
@@ -727,12 +782,20 @@
   }
 
   // ---------------------------------------------------------------- setup ui
-  function save() { try { localStorage.setItem('countdown-settings', JSON.stringify({ mode, minutes: setMinutes })); } catch (e) {} }
-  function setMode(m) {
+  function save() {
+    minutesByMode[mode] = setMinutes;
+    try { localStorage.setItem('countdown-settings', JSON.stringify({ mode, minutes: setMinutes, byMode: minutesByMode })); } catch (e) {}
+  }
+  function buildPresets() {
+    $('presets').innerHTML = PRESETS[mode].map((m) => `<button type="button" class="preset" data-min="${m}">${m}</button>`).join('');
+    document.querySelectorAll('.preset').forEach((b) => b.addEventListener('click', () => { setMinutes = Number(b.dataset.min); showSet(); save(); }));
+  }
+  function setMode(m, keepMinutes) {
+    if (!keepMinutes) { minutesByMode[mode] = setMinutes; setMinutes = minutesByMode[m] || DEFAULT_MIN[m]; }
     mode = m;
     body.dataset.mode = m;
     document.querySelectorAll('.mode-btn').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
-    showTrack(); fitKey = ''; save();
+    buildPresets(); showSet(); showTrack(); fitKey = ''; save();
   }
   function showSet() {
     setDisplay.textContent = fmt(setMinutes * 60);
@@ -740,7 +803,6 @@
   }
   document.querySelectorAll('.mode-btn').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
   document.querySelectorAll('.step').forEach((b) => b.addEventListener('click', () => { setMinutes = clampInt(setMinutes + Number(b.dataset.step), 1, 180); showSet(); save(); }));
-  document.querySelectorAll('.preset').forEach((b) => b.addEventListener('click', () => { setMinutes = Number(b.dataset.min); showSet(); save(); }));
   $('start').addEventListener('click', start);
   $('soundCheck').addEventListener('click', () => { unlockAudio(); renderAll().then(() => { playSfx('yellow'); log('sound-check'); }); });
   pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); pause(); });
@@ -800,8 +862,7 @@
   })(lastT);
 
   // ---------------------------------------------------------------- boot
-  setMode(mode);
-  showSet();
+  setMode(mode, true);
   loadSavedTracks();
   setTimeout(() => { renderAll().catch((e) => console.error('[timer] render failed', e)); }, 300);
   if (SPEED > 1) window.__sounds = builtIn; // test mode only: lets a check measure the rendered sounds

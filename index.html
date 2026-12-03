@@ -21,6 +21,7 @@
   <div class="mode-switch" role="radiogroup" aria-label="Timer mode">
     <button type="button" class="mode-btn" data-mode="classic" role="radio">Standard</button>
     <button type="button" class="mode-btn" data-mode="ryan" role="radio">Ryan</button>
+    <button type="button" class="mode-btn" data-mode="break" role="radio">Break</button>
   </div>
 
   <div class="dial">
@@ -31,17 +32,9 @@
     <button type="button" class="step" data-step="5" aria-label="Five minutes more">+5</button>
   </div>
 
-  <div class="presets" aria-label="Presets">
-    <button type="button" class="preset" data-min="1">1</button>
-    <button type="button" class="preset" data-min="2">2</button>
-    <button type="button" class="preset" data-min="3">3</button>
-    <button type="button" class="preset" data-min="5">5</button>
-    <button type="button" class="preset" data-min="10">10</button>
-    <button type="button" class="preset" data-min="15">15</button>
-    <button type="button" class="preset" data-min="20">20</button>
-  </div>
+  <div id="presets" class="presets" aria-label="Presets"></div>
 
-  <div class="music-row">
+  <div id="musicRow" class="music-row">
     <span class="music-label">Play-off music</span>
     <span id="trackName" class="track-name">Built-in</span>
     <label id="trackLoad" class="btn small" for="trackInput">Load my own track</label>

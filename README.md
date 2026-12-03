@@ -4,7 +4,7 @@ A big-screen countdown timer for iPad and iPhone. Plain web files: no App Store,
 
 ## What it does
 
-- Pick a preset (1, 2, 3, 5, 10, 15 or 20 minutes) or set 1 to 180 minutes with the buttons, and tap Start.
+- Pick a preset (1, 2, 3, 5, 10, 15 or 20 minutes; Break has 5, 10, 15) or set 1 to 180 minutes with the buttons, and tap Start.
 
 | Time | Standard | Ryan |
 |---|---|---|
@@ -12,6 +12,17 @@ A big-screen countdown timer for iPad and iPhone. Plain web files: no App Store,
 | 0:10 left | Screen blinks red and yellow, once a second | Blade and edge blink red; missile launch, then the device voice says "Ten seconds left, you have. Finish, you must." |
 | 0:00 | Solid red screen, bold white count-up | Solid red edge, bold red count-up |
 | +0:30 | Grammys-style play-off music, quiet to full volume by +1:00 | Space march, same swell |
+
+**Break** (presets 5, 10, 15 minutes) is the third screen, for meeting breaks:
+
+| Time | Break |
+|---|---|
+| More than 1:00 left | Calm dark blue screen |
+| 1:00 left | Whole screen turns yellow, one loud chime |
+| 0:00 | Solid red screen, bold white count-up, three loud chimes |
+| +0:20, then every minute | Ding-dong, then a silly high voice: "Return to your seats" three times |
+
+Break has no blink and no music. Each mode remembers its own last duration.
 
 - A timer set at 1:00 or less starts in the yellow stage with no 1:00 sound.
 - Tap the screen to show Pause and Reset. Reset needs two taps so a stray touch can't end the timer.

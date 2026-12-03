@@ -32,19 +32,19 @@
   </div>
 
   <div class="presets" aria-label="Presets">
+    <button type="button" class="preset" data-min="1">1</button>
+    <button type="button" class="preset" data-min="2">2</button>
+    <button type="button" class="preset" data-min="3">3</button>
     <button type="button" class="preset" data-min="5">5</button>
     <button type="button" class="preset" data-min="10">10</button>
     <button type="button" class="preset" data-min="15">15</button>
     <button type="button" class="preset" data-min="20">20</button>
-    <button type="button" class="preset" data-min="30">30</button>
-    <button type="button" class="preset" data-min="45">45</button>
-    <button type="button" class="preset" data-min="60">60</button>
   </div>
 
   <div class="music-row">
     <span class="music-label">Play-off music</span>
     <span id="trackName" class="track-name">Built-in</span>
-    <label class="btn small" for="trackInput">Load my own track</label>
+    <label id="trackLoad" class="btn small" for="trackInput">Load my own track</label>
     <input id="trackInput" type="file" accept="audio/*" hidden>
     <button type="button" id="clearTrack" class="btn small ghost" hidden>Use built-in</button>
   </div>

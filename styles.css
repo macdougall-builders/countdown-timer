@@ -131,10 +131,6 @@ body[data-mode="ryan"] .mode-btn, body[data-mode="ryan"] .music-label, body[data
   font-size: clamp(16px, 3vw, 34px); letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted);
 }
 
-body.warn .clock { color: var(--warn); }
-body.over .clock { color: var(--over); }
-body.over .sub { color: var(--over); }
-
 /* progress bar, and in Ryan mode a blade */
 .bar {
   position: absolute; left: 6vw; right: 6vw; bottom: max(28px, calc(env(safe-area-inset-bottom) + 18px));
@@ -143,8 +139,6 @@ body.over .sub { color: var(--over); }
 .hilt { display: none; }
 .track { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--track); }
 .blade { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 4px; background: var(--accent); transition: width 0.25s linear, background 0.4s; }
-body.warn .blade { background: var(--warn); }
-body.over .blade { background: var(--over); }
 
 body[data-mode="ryan"] .hilt {
   display: block; width: clamp(70px, 9vw, 110px); height: 24px; border-radius: 4px 2px 2px 4px;
@@ -160,17 +154,43 @@ body[data-mode="ryan"] .blade {
   border-radius: 0 6px 6px 0;
   box-shadow: 0 0 4px 2px var(--glow), 0 0 14px 5px var(--glow), 0 0 34px 10px var(--glow);
 }
-body[data-mode="ryan"].warn .blade { --glow: var(--warn); background: #f4fff4; }
-body[data-mode="ryan"].over .blade { --glow: var(--over); background: #fff2f2; }
 
-/* overtime edge pulse */
-body.over #run::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  box-shadow: inset 0 0 0 6px var(--over), inset 0 0 80px rgba(255, 40, 40, 0.35);
-  animation: pulse 1.2s ease-in-out infinite;
+/* ---------- stages: warn (1:00 to 0:11), blink (0:10 to 0:01), over (0:00 and after) ----------
+   Blinks run at 1 Hz: 0.5 s on, 0.5 s off, well under 3 flashes a second. */
+:root { --stage-yellow: #ffd60a; --stage-red: #e00000; }
+
+/* Standard: the whole screen changes */
+body[data-mode="classic"].warn { --bg: var(--stage-yellow); --ink: #111; --muted: rgba(0, 0, 0, 0.62); --accent: #111; --track: rgba(0, 0, 0, 0.14); }
+body[data-mode="classic"].warn .btn { border-color: rgba(0, 0, 0, 0.3); background: rgba(0, 0, 0, 0.06); }
+body[data-mode="classic"].blink { --ink: #111; --muted: rgba(0, 0, 0, 0.62); --accent: #111; --track: rgba(0, 0, 0, 0.14); animation: stage-bg 1s steps(1, end) infinite; }
+body[data-mode="classic"].blink .clock,
+body[data-mode="classic"].blink .sub,
+body[data-mode="classic"].blink .blade { animation: stage-ink 1s steps(1, end) infinite; }
+@keyframes stage-bg { 0% { background-color: var(--stage-yellow); } 50% { background-color: var(--stage-red); } }
+@keyframes stage-ink { 0% { color: #111; background-color: #111; } 50% { color: #fff; background-color: #fff; } }
+body[data-mode="classic"].blink .clock, body[data-mode="classic"].blink .sub { background-color: transparent !important; }
+body[data-mode="classic"].over { --bg: var(--stage-red); --ink: #fff; --muted: rgba(255, 255, 255, 0.85); --accent: #fff; --track: rgba(255, 255, 255, 0.2); }
+body[data-mode="classic"].over .clock { font-weight: 800; }
+body[data-mode="classic"].over .btn { border-color: rgba(255, 255, 255, 0.45); }
+
+/* Ryan: starfield stays; the blade and a glow around the screen edge change */
+body[data-mode="ryan"] #run::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  box-shadow: inset 0 0 0 8px var(--edge, transparent), inset 0 0 140px var(--edge-soft, transparent);
 }
-@keyframes pulse { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { body.over #run::after { animation: none; } }
+body[data-mode="ryan"].warn #run::after { --edge: #ffd60a; --edge-soft: rgba(255, 214, 10, 0.35); opacity: 1; }
+body[data-mode="ryan"].warn .blade { --glow: #ffd60a; background: #fffbe6; }
+body[data-mode="ryan"].blink #run::after { --edge: #ff2020; --edge-soft: rgba(255, 32, 32, 0.45); animation: stage-flash 1s steps(1, end) infinite; }
+body[data-mode="ryan"].blink .blade { --glow: #ff2020; background: #fff2f2; animation: stage-flash 1s steps(1, end) infinite; }
+@keyframes stage-flash { 0% { opacity: 1; } 50% { opacity: 0.15; } }
+body[data-mode="ryan"].over #run::after { --edge: #ff2020; --edge-soft: rgba(255, 32, 32, 0.4); opacity: 1; }
+body[data-mode="ryan"].over .blade { --glow: #ff2020; background: #fff2f2; }
+body[data-mode="ryan"].over .clock { color: #ff2d2d; font-weight: 900; text-shadow: 0 0 22px rgba(255, 45, 45, 0.45); }
+body[data-mode="ryan"].over .sub { color: #ff2d2d; }
+
+@media (prefers-reduced-motion: reduce) {
+  body.blink, body.blink .clock, body.blink .sub, body.blink .blade, body.blink #run::after { animation-duration: 2s; }
+}
 
 .controls {
   position: absolute; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: max(18px, env(safe-area-inset-right));

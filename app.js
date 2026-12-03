@@ -1,6 +1,7 @@
-/* Countdown timer for iPad and iPhone Safari.
-   Events: chime at 15:00 left, urgent chime at 1:00 left, count up after zero,
-   play-off music from +1:00 that swells to full volume over one minute.
+/* Countdown timer for iPad and iPhone Safari (v2, spec: ../specs/Countdown Timer v2 SPEC.md).
+   Stages: yellow at 1:00 left with one sound, red blink from 0:10, red count-up after zero,
+   play-off music from +0:30 that swells to full volume by +1:00.
+   Ryan mode: laser volley at 1:00, missile then a Yoda-style spoken line at 0:10, space march.
    Test switch: ?speed=60 makes one real second equal one timer minute. */
 'use strict';
 (() => {
@@ -11,10 +12,10 @@
   const T0 = Date.now();
   const vnow = () => T0 + (Date.now() - T0) * SPEED; // virtual time, real time when SPEED is 1
 
-  const WARN_AT = 15 * MIN;     // first chime
-  const URGENT_AT = MIN;        // second chime
-  const MUSIC_AFTER = MIN;      // overtime before play-off starts
-  const RAMP = MIN;             // quiet to full volume
+  const YELLOW_AT = MIN;        // yellow stage and its sound
+  const BLINK_AT = 10000;       // red blink stage (Ryan: missile and spoken line)
+  const MUSIC_AFTER = 30000;    // overtime before play-off starts
+  const RAMP = 30000;           // quiet to full volume
   const G0 = 0.02;              // starting gain of the swell
   const LATE = 3000 * SPEED;    // a chime more than 3 real seconds late is skipped, not played
 
@@ -24,7 +25,7 @@
   const clockEl = $('clock'), measureEl = $('measure'), subEl = $('sub'), labelEl = $('label');
   const bladeEl = $('blade'), controlsEl = $('controls'), statusEl = $('status');
   const pauseBtn = $('pause'), resetBtn = $('reset'), setDisplay = $('setDisplay');
-  const trackNameEl = $('trackName'), trackInput = $('trackInput'), clearTrackBtn = $('clearTrack');
+  const trackNameEl = $('trackName'), trackInput = $('trackInput'), clearTrackBtn = $('clearTrack'), trackLoadEl = $('trackLoad');
 
   // ---------------------------------------------------------------- state
   const saved = (() => { try { return JSON.parse(localStorage.getItem('countdown-settings')) || {}; } catch { return {}; } })();
@@ -60,7 +61,7 @@
   // Size the digits from a fixed template so they don't jump as the text gets shorter.
   let fitKey = '';
   function fitClock(template) {
-    const key = template + '|' + innerWidth + 'x' + innerHeight + '|' + mode;
+    const key = template + '|' + innerWidth + 'x' + innerHeight + '|' + mode + '|' + body.classList.contains('over');
     if (key === fitKey) return;
     fitKey = key;
     measureEl.textContent = template;
@@ -102,24 +103,26 @@
     return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
   }
 
-  // Must run inside a tap. Unlocks Web Audio and gets past the iPhone silent switch.
-  async function unlockAudio() {
+  // Call first thing in a tap handler, before any await: iOS only counts audio and speech
+  // started inside the tap itself. Unlocks Web Audio, speech, and gets past the iPhone silent switch.
+  // Sound rendering carries on in the background so the screen changes at once.
+  function unlockAudio() {
     let session = 'unsupported';
     try {
       if (navigator.audioSession) { navigator.audioSession.type = 'playback'; session = 'playback'; }
     } catch (e) { session = 'error'; }
-    if (!ensureCtx()) { statusEl.textContent = 'This browser has no Web Audio, so there will be no sound.'; return; }
+    unlockSpeech();
+    if (!ensureCtx()) { statusEl.textContent = 'This browser has no Web Audio, so there will be no sound.'; return session; }
     if (session !== 'playback') {
       // Older iOS: a looping silent media element moves audio to the playback category,
       // which keeps Web Audio audible with the silent switch on.
       if (!silentEl) { silentEl = new Audio(silentWavUrl()); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); }
       silentEl.play().catch(() => {});
     }
-    if (ctx.state !== 'running') { try { await ctx.resume(); } catch (e) {} }
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource();
     s.buffer = b; s.connect(ctx.destination); s.start(0);
-    await renderAll();
-    await decodeCustom(mode);
+    renderAll().then(() => decodeCustom('classic')).catch((e) => console.error('[timer] render failed', e));
     return session;
   }
 
@@ -131,10 +134,42 @@
   }
   function playSfx(kind) {
     const set = builtIn[mode];
-    if (!ctx || !set) { log('sound-unavailable', { kind }); return; }
+    if (!ctx || !set || !set[kind]) { log('sound-unavailable', { kind }); return false; }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     playBuffer(set[kind], sfxGain);
+    return true;
   }
+
+  // ---------------------------------------------------------------- speech (Ryan's line at 0:10)
+  // An original line in Yoda's word order, spoken by the device's own voice. Not a recording.
+  const YODA_LINE = 'Ten seconds left, you have. Finish, you must.';
+  const hasSpeech = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  function pickVoice() {
+    const voices = hasSpeech ? speechSynthesis.getVoices() : [];
+    const en = voices.filter((v) => /^en/i.test(v.lang));
+    return en.find((v) => /Grandpa|Fred|Ralph|Daniel|Arthur|Gordon|Aaron/i.test(v.name)) || en[0] || voices[0] || null;
+  }
+  // iOS only lets a page speak after a tap, so speak an empty line on the Start tap.
+  function unlockSpeech() {
+    if (!hasSpeech) return;
+    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+  }
+  function speakYoda() {
+    if (!hasSpeech) { log('yoda-unavailable', { reason: 'no speech synthesis' }); return; }
+    const u = new SpeechSynthesisUtterance(YODA_LINE);
+    const voice = pickVoice();
+    if (voice) u.voice = voice;
+    u.lang = voice ? voice.lang : 'en-US';
+    u.pitch = 0.6;
+    u.rate = SPEED > 1 ? 2 : 0.78;
+    u.volume = 1;
+    u.onerror = (e) => log('yoda-error', { error: e.error || 'unknown' });
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+    log('yoda-line', { voice: voice ? voice.name : 'default', voices: speechSynthesis.getVoices().length });
+  }
+  function stopSpeech() { if (hasSpeech) { try { speechSynthesis.cancel(); } catch (e) {} } }
+  if (hasSpeech) { speechSynthesis.getVoices(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => speechSynthesis.getVoices()); }
 
   function targetGain(overtime) {
     const p = Math.max(0, Math.min(1, (overtime - MUSIC_AFTER) / RAMP));
@@ -146,7 +181,7 @@
     if (!ctx) { log('music-blocked', { reason: 'audio was never unlocked' }); return; }
     await renderAll();
     if (state !== 'running' || !musicOn) return;
-    const c = custom[mode];
+    const c = mode === 'classic' ? custom.classic : null; // own track is Standard only
     const buf = (c && c.buffer) || builtIn[mode].music;
     musicGain.gain.cancelScheduledValues(ctx.currentTime);
     musicGain.gain.setValueAtTime(targetGain(overtime), ctx.currentTime);
@@ -337,13 +372,38 @@
     const ng = oc.createGain(); env(ng, t, vol * 0.4, 0.001, 0, 0.05);
     n.connect(ng); ng.connect(dest); n.start(t); n.stop(t + 0.1);
   }
-  function chirp(oc, dest, t, f1, f2, dur, vol) {
-    const g = oc.createGain(); g.connect(dest); env(g, t, vol, 0.006, dur * 0.6, dur * 0.4);
-    const o = osc(oc, 'sine', f1, t, t + dur + 0.05);
-    o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-    const w = osc(oc, 'sine', 34, t, t + dur + 0.05), wd = oc.createGain(); wd.gain.value = 60;
-    w.connect(wd); wd.connect(o.frequency);
-    o.connect(g);
+  // starfighter laser shot: bright zap that drops fast, with a short slap echo
+  function laser(oc, dest, t, vol, top) {
+    const d = oc.createDelay(0.5); d.delayTime.value = 0.09;
+    const fb = oc.createGain(); fb.gain.value = 0.28; d.connect(fb); fb.connect(d);
+    const g = oc.createGain(); g.connect(dest); g.connect(d); d.connect(dest);
+    env(g, t, vol, 0.002, 0.03, 0.13);
+    [['square', 1], ['sawtooth', 1.5], ['sine', 0.5]].forEach(([type, k]) => {
+      const o = osc(oc, type, top * k, t, t + 0.2);
+      o.frequency.setValueAtTime(top * k, t);
+      o.frequency.exponentialRampToValueAtTime(top * k * 0.28, t + 0.16);
+      o.connect(g);
+    });
+  }
+  // missile launch: ignition thump, rising whoosh, then a boom
+  function missile(oc, dest, t, vol) {
+    const thump = oc.createGain(); thump.connect(dest); env(thump, t, vol * 0.9, 0.003, 0.02, 0.35);
+    const to = osc(oc, 'sine', 150, t, t + 0.45); to.frequency.setValueAtTime(150, t); to.frequency.exponentialRampToValueAtTime(42, t + 0.35); to.connect(thump);
+    const n = oc.createBufferSource(); n.buffer = noise(oc); n.loop = true;
+    const bp = oc.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.6;
+    bp.frequency.setValueAtTime(260, t); bp.frequency.exponentialRampToValueAtTime(3400, t + 0.8);
+    const wg = oc.createGain(); wg.gain.setValueAtTime(0.0001, t); wg.gain.exponentialRampToValueAtTime(vol * 0.55, t + 0.72); wg.gain.exponentialRampToValueAtTime(0.0001, t + 0.86);
+    n.connect(bp); bp.connect(wg); wg.connect(dest); n.start(t); n.stop(t + 0.9);
+    const eng = oc.createGain(); eng.connect(dest); env(eng, t + 0.05, vol * 0.25, 0.2, 0.45, 0.15);
+    const eo = osc(oc, 'sawtooth', 70, t, t + 0.95); eo.frequency.setValueAtTime(70, t); eo.frequency.exponentialRampToValueAtTime(220, t + 0.8);
+    const ef = oc.createBiquadFilter(); ef.type = 'lowpass'; ef.frequency.value = 600; eo.connect(ef); ef.connect(eng);
+    const tb = t + 0.82;
+    const bn = oc.createBufferSource(); bn.buffer = noise(oc);
+    const bl = oc.createBiquadFilter(); bl.type = 'lowpass'; bl.frequency.setValueAtTime(1800, tb); bl.frequency.exponentialRampToValueAtTime(180, tb + 1.1);
+    const bg = oc.createGain(); env(bg, tb, vol, 0.004, 0.05, 1.15);
+    bn.connect(bl); bl.connect(bg); bg.connect(dest); bn.start(tb); bn.stop(tb + 1.4);
+    const bo = osc(oc, 'sine', 90, tb, tb + 1.3); bo.frequency.setValueAtTime(90, tb); bo.frequency.exponentialRampToValueAtTime(30, tb + 0.9);
+    const bog = oc.createGain(); env(bog, tb, vol * 0.9, 0.004, 0.05, 0.9); bo.connect(bog); bog.connect(dest);
   }
 
   // music: original pieces, 8 bars each, rendered once and looped
@@ -439,19 +499,18 @@
       const started = performance.now();
       const cLen = 32 * 60 / 132, rLen = 32 * 60 / 112;
       builtIn.classic = {
-        warn: await renderSound(3.2, (oc, out) => { [0, 0.6, 1.5, 2.1].forEach((t, i) => bell(oc, out, t, m2f(i % 2 ? 72 : 76), 0.5, 1.4)); }),
-        urgent: await renderSound(2.6, (oc, out) => { [0, 0.2, 0.4, 1.0, 1.2, 1.4].forEach((t) => { bell(oc, out, t, m2f(84), 0.45, 0.7); bell(oc, out, t, m2f(79), 0.25, 0.7); }); }),
+        // one bell strike at 1:00
+        yellow: await renderSound(3.0, (oc, out) => { bell(oc, out, 0, m2f(79), 0.6, 2.6); bell(oc, out, 0, m2f(67), 0.25, 2.6); }),
+        ten: null,
         music: await renderSound(cLen + 2.5, classicMusic, cLen),
       };
       builtIn.ryan = {
-        warn: await renderSound(1.8, (oc, out) => {
-          [[0, 1800, 2600, 0.09], [0.12, 2600, 1500, 0.08], [0.24, 1300, 2900, 0.12], [0.42, 2200, 2200, 0.05], [0.5, 2200, 1100, 0.14],
-           [0.75, 1600, 3000, 0.1], [0.9, 3000, 1900, 0.09], [1.05, 2400, 1300, 0.2]].forEach(([t, a, z, d]) => chirp(oc, out, t, a, z, d, 0.35));
+        // laser cannon volley at 1:00
+        yellow: await renderSound(1.6, (oc, out) => {
+          [0, 0.1, 0.2, 0.3, 0.62, 0.72, 0.82, 0.92].forEach((t, i) => laser(oc, pan(oc, out, i % 2 ? 0.4 : -0.4), t, 0.5, i % 2 ? 1500 : 1750));
         }),
-        urgent: await renderSound(2.2, (oc, out) => {
-          hum(oc, out, 0, 2.1, 0.12);
-          [0, 0.26, 0.52, 1.15, 1.41].forEach((t, i) => blaster(oc, out, t, 0.5, i % 2 ? 1700 : 2300));
-        }),
+        // missile launch at 0:10; the spoken line follows
+        ten: await renderSound(2.4, (oc, out) => missile(oc, out, 0, 0.8)),
         music: await renderSound(rLen + 2.5, ryanMusic, rLen),
       };
       console.log('[timer] sounds rendered in', Math.round(performance.now() - started), 'ms');
@@ -492,14 +551,19 @@
     try { c.buffer = await decode(c.data); } catch (e) { c.data = null; showTrack(); statusEl.textContent = 'That track could not be played; using the built-in music.'; }
   }
   async function loadSavedTracks() {
-    for (const m of ['classic', 'ryan']) {
-      try { const rec = await idb.op('get', 'track-' + m); if (rec) custom[m] = { name: rec.name, data: rec.data, buffer: null }; } catch (e) {}
-    }
+    try { const rec = await idb.op('get', 'track-classic'); if (rec) custom.classic = { name: rec.name, data: rec.data, buffer: null }; } catch (e) {}
     showTrack();
   }
+  // Own track is Standard only (spec 2026-12-02); Ryan always plays the built-in march.
   function showTrack() {
-    const c = custom[mode];
+    if (mode === 'ryan') {
+      trackNameEl.textContent = 'Space march (built-in)';
+      trackLoadEl.hidden = true; clearTrackBtn.hidden = true;
+      return;
+    }
+    const c = custom.classic;
     trackNameEl.textContent = c && c.data ? c.name : 'Built-in';
+    trackLoadEl.hidden = false;
     clearTrackBtn.hidden = !(c && c.data);
   }
   trackInput.addEventListener('change', async () => {
@@ -507,14 +571,15 @@
     trackInput.value = '';
     if (!file) return;
     const data = await file.arrayBuffer();
-    custom[mode] = { name: file.name, data, buffer: null };
+    if (mode !== 'classic') return;
+    custom.classic = { name: file.name, data, buffer: null };
     showTrack();
-    if (ensureCtx()) await decodeCustom(mode);
-    if (custom[mode] && custom[mode].data) idb.op('put', 'track-' + mode, { name: file.name, data }).catch(() => {});
+    if (ensureCtx()) await decodeCustom('classic');
+    if (custom.classic && custom.classic.data) idb.op('put', 'track-classic', { name: file.name, data }).catch(() => {});
   });
   clearTrackBtn.addEventListener('click', () => {
-    delete custom[mode];
-    idb.op('delete', 'track-' + mode).catch(() => {});
+    delete custom.classic;
+    idb.op('delete', 'track-classic').catch(() => {});
     showTrack();
   });
 
@@ -533,27 +598,31 @@
   function releaseAwake() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
 
   // ---------------------------------------------------------------- timer
+  // One-shot events. The stage colors come from render(), so they are right even after a skip.
   const EVENTS = [
-    { id: 'chime-15', before: WARN_AT, sound: 'warn' },
-    { id: 'chime-1', before: URGENT_AT, sound: 'urgent' },
+    { id: 'stage-yellow', before: YELLOW_AT, sound: 'yellow' },
+    { id: 'blink-start', before: BLINK_AT, sound: 'ten' },
     { id: 'zero', before: 0, sound: null },
   ];
+  let yodaTimer = null;
 
-  async function start() {
-    const session = await unlockAudio();
+  function start() {
+    const session = unlockAudio();
     duration = setMinutes * MIN;
-    endAt = vnow() + duration;
+    // Test only (needs ?speed=): &from=8 starts with 8 seconds left, &from=-40 starts 40 seconds over.
+    const from = params.has('speed') && params.has('from') ? Number(params.get('from')) : NaN;
+    endAt = vnow() + (Number.isFinite(from) ? from * 1000 : duration);
     fired = {}; lastOverLogSec = -1; lastGainSec = -1;
     state = 'running';
     body.dataset.screen = 'run';
-    body.classList.remove('warn', 'over');
+    body.classList.remove('warn', 'blink', 'over');
     labelEl.textContent = mode === 'ryan' ? 'Ryan' : '';
     pauseBtn.textContent = 'Pause';
     fitKey = '';
     render(duration);
     log('start', { minutes: setMinutes, speed: SPEED, audioSession: session || 'none', audio: ctx ? ctx.state : 'none' });
     EVENTS.forEach((ev) => {
-      if (ev.before > 0 && duration <= ev.before) { fired[ev.id] = true; log(ev.id + '-skipped', { reason: 'timer started at or below ' + fmt(ev.before / 1000) }); }
+      if (ev.before > 0 && duration <= ev.before) { fired[ev.id] = true; log(ev.id + '-skipped', { reason: 'timer started at or below ' + fmt(ev.before / 1000) + ', so it starts in that stage with no sound' }); }
     });
     keepAwake();
     showControls();
@@ -561,12 +630,16 @@
   }
 
   function render(remaining) {
+    // Stage classes first: overtime digits are bolder, so they must be measured in that weight.
+    const over = remaining <= 0;
+    const blink = !over && remaining <= BLINK_AT;
+    const warn = !over && !blink && remaining <= YELLOW_AT;
+    body.classList.toggle('over', over);
+    body.classList.toggle('blink', blink);
+    body.classList.toggle('warn', warn);
     fitClock(templateFor(remaining));
     const text = clockText(remaining);
     if (clockEl.textContent !== text) clockEl.textContent = text;
-    const over = remaining <= 0, warn = !over && remaining <= URGENT_AT;
-    body.classList.toggle('over', over);
-    body.classList.toggle('warn', warn);
     let sub;
     if (state === 'paused') sub = 'Paused';
     else if (over) sub = -remaining >= MUSIC_AFTER ? 'Play-off' : 'Over time';
@@ -588,8 +661,15 @@
       fired[ev.id] = true;
       const lag = now - at;
       if (lag > LATE) { log(ev.id + '-missed', { lateBy: fmt(Math.round(lag / 1000)) }); continue; }
-      if (ev.sound) playSfx(ev.sound);
-      log(ev.id, { mark: ev.before ? fmt(ev.before / 1000) + ' left' : '0:00', lateByMs: Math.round(lag) });
+      const set = builtIn[mode] || {};
+      const sound = ev.sound && set[ev.sound] !== null ? ev.sound : null;
+      log(ev.id, { mark: ev.before ? fmt(ev.before / 1000) + ' left' : '0:00', lateByMs: Math.round(lag), sound: sound ? (mode === 'ryan' ? (ev.sound === 'yellow' ? 'laser-volley' : 'missile') : 'chime') : 'none' });
+      if (sound) playSfx(sound);
+      if (ev.id === 'blink-start' && mode === 'ryan') {
+        log('missile');
+        clearTimeout(yodaTimer);
+        yodaTimer = setTimeout(() => { if (state === 'running') speakYoda(); }, 1200 / SPEED);
+      }
     }
     if (remaining <= 0) {
       const over = -remaining;
@@ -606,7 +686,7 @@
     if (state === 'running') {
       pausedRemaining = endAt - vnow();
       state = 'paused';
-      stopMusic();
+      stopMusic(); stopSpeech(); clearTimeout(yodaTimer);
       pauseBtn.textContent = 'Resume';
       render(pausedRemaining);
       log('pause');
@@ -630,12 +710,12 @@
       return;
     }
     clearTimeout(resetArmed); resetArmed = null; resetBtn.textContent = 'Reset';
-    stopMusic();
+    stopMusic(); stopSpeech(); clearTimeout(yodaTimer);
     if (silentEl) silentEl.pause();
     releaseAwake();
     state = 'setup';
     body.dataset.screen = 'setup';
-    body.classList.remove('warn', 'over');
+    body.classList.remove('warn', 'blink', 'over');
     log('reset');
   }
 
@@ -662,7 +742,7 @@
   document.querySelectorAll('.step').forEach((b) => b.addEventListener('click', () => { setMinutes = clampInt(setMinutes + Number(b.dataset.step), 1, 180); showSet(); save(); }));
   document.querySelectorAll('.preset').forEach((b) => b.addEventListener('click', () => { setMinutes = Number(b.dataset.min); showSet(); save(); }));
   $('start').addEventListener('click', start);
-  $('soundCheck').addEventListener('click', async () => { await unlockAudio(); playSfx('warn'); log('sound-check'); });
+  $('soundCheck').addEventListener('click', () => { unlockAudio(); renderAll().then(() => { playSfx('yellow'); log('sound-check'); }); });
   pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); pause(); });
   resetBtn.addEventListener('click', (e) => { e.stopPropagation(); reset(); });
   $('run').addEventListener('click', showControls);

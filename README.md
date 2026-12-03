@@ -4,13 +4,19 @@ A big-screen countdown timer for iPad and iPhone. Plain web files: no App Store,
 
 ## What it does
 
-- Set a duration (1 to 180 minutes) and tap Start.
-- 15:00 left: one chime. 1:00 left: a sharper, more urgent chime. A timer set at or under a mark skips that chime.
-- At zero it counts up in red as overtime.
-- At +1:00 the play-off music starts quiet and swells to full volume by +2:00, then holds until Pause or Reset.
+- Pick a preset (1, 2, 3, 5, 10, 15 or 20 minutes) or set 1 to 180 minutes with the buttons, and tap Start.
+
+| Time | Standard | Ryan |
+|---|---|---|
+| 1:00 left | Whole screen turns yellow, one chime | Blade and screen edge glow yellow, laser cannon volley |
+| 0:10 left | Screen blinks red and yellow, once a second | Blade and edge blink red; missile launch, then the device voice says "Ten seconds left, you have. Finish, you must." |
+| 0:00 | Solid red screen, bold white count-up | Solid red edge, bold red count-up |
+| +0:30 | Grammys-style play-off music, quiet to full volume by +1:00 | Space march, same swell |
+
+- A timer set at 1:00 or less starts in the yellow stage with no 1:00 sound.
 - Tap the screen to show Pause and Reset. Reset needs two taps so a stray touch can't end the timer.
-- Two modes. Standard is a plain stage timer. Ryan is a space theme: starfield, a glowing blade for the progress bar, droid beeps at 15:00, blaster shots at 1:00 and a space march for the play-off. Every sound is synthesized in the page; there are no audio files.
-- Load my own track: pick any music file on the device for the play-off. It is kept on that device, one track per mode. Use built-in switches back.
+- Every sound is made in the page; there are no audio files. Ryan's sounds and march are original, with no Star Wars clips or music.
+- Load my own track (Standard only): pick any music file on the device for the play-off. It is kept on that device. Use built-in switches back.
 
 ## Put it on the iPad or iPhone
 
@@ -34,7 +40,7 @@ Live at https://macdougall-builders.github.io/countdown-timer/ (GitHub Pages, fr
 
 ## Testing
 
-Add `?speed=60` to the address and one real second becomes one timer minute, so a 20-minute run takes 20 seconds. `&mode=ryan` or `&mode=classic` and `&min=20` preset the screen. Every event is logged to the browser console with a `[timer]` prefix and kept in `window.__timerLog`.
+Add `?speed=60` to the address and one real second becomes one timer minute, so a 20-minute run takes 20 seconds. `&mode=ryan` or `&mode=classic` and `&min=20` preset the screen. `&from=8` starts the clock with 8 seconds left (`&from=-40` starts 40 seconds over), for checking a stage without waiting. Every event is logged to the browser console with a `[timer]` prefix and kept in `window.__timerLog`.
 
 ## Files
 

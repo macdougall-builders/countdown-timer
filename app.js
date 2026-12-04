@@ -9,10 +9,16 @@
 (() => {
   // ---------------------------------------------------------------- clock
   const params = new URLSearchParams(location.search);
-  // Test speed works only in a browser tab. The Home Screen app always runs in real time,
-  // even if its icon was saved while a ?speed= test link was open (2026-12-03).
+  // Test speed needs both ?speed= and &test=1, and only works in a browser tab. Links saved
+  // with ?speed= alone (the old test links) run in real time, and the address is cleaned so
+  // a Home Screen icon saved from it is clean too (2026-12-03).
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-  const TEST = !standalone && params.has('speed');
+  const TEST = !standalone && params.get('test') === '1' && params.has('speed');
+  if (!TEST && (params.has('speed') || params.has('from') || params.has('test'))) {
+    ['speed', 'from', 'test'].forEach((k) => params.delete(k));
+    const q = params.toString();
+    try { history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash); } catch (e) {}
+  }
   const SPEED = TEST ? Math.min(600, Math.max(1, Number(params.get('speed')) || 1)) : 1;
   const MIN = 60000;
   const T0 = Date.now();
